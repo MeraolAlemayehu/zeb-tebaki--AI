@@ -1,0 +1,4 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>ዘብ-AI</title>
+<style>:root{color-scheme:light dark}body{font-family:"Noto Sans Ethiopic",sans-serif;max-width:40rem;margin:2rem auto;padding:0 1rem}h2{font-size:3rem;margin:0}td{padding:.2rem 1rem .2rem 0}pre{overflow:auto}</style>
+<h1>ዘብ-AI</h1><h2 id="s">Waiting</h2><table id="t"></table><h3>Incidents</h3><pre id="h">None yet</pre>
+<script>setInterval(async()=>{try{const d=await(await fetch('/api/status')).json();s.textContent=d.now.severity||'Waiting';t.innerHTML=Object.entries(d.now).map(([k,v])=>`<tr><td>${k}<td>${v}`).join('');if(d.history.length)h.textContent=d.history.map(x=>JSON.stringify(x)).join('\n')}catch{s.textContent='Gateway unreachable'}},2000)</script>

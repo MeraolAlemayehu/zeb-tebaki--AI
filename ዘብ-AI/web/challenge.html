@@ -1,0 +1,3 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>ዘብ-AI</title>
+<p id="m">The site is busy. Checking your browser…</p>
+<script>const t="TOKEN";(async()=>{try{for(let n=0;;n++){const h=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t+':'+n)));let z=0;for(const b of h){z+=b?Math.clz32(b)-24:8;if(b)break}if(z>=BITS){document.cookie='zeb='+t+':'+n+';max-age=600;path=/;samesite=lax';location.reload();return}}}catch{m.textContent='This check needs HTTPS and JavaScript.'}})()</script>

@@ -134,9 +134,44 @@ fn main() -> std::io::Result<()> {
     // The dashboard listens on loopback only.
     let admin = TcpListener::bind("127.0.0.1:8081")?;
     let s3 = st.clone();
+    let admin_user = env("DASHBOARD_USER", "admin");
+    let admin_pass = env("DASHBOARD_PASS", "zeb-ai");
+    let session_tok: String = key.iter().take(16).map(|b| format!("{b:02x}")).collect();
     thread::spawn(move || for mut c in admin.incoming().flatten() {
         let Some(head) = read_head(&mut c) else { continue };
-        if head.starts_with("GET /api/status ") {
+        let authed = head.lines()
+            .find(|l| l.to_ascii_lowercase().starts_with("cookie:"))
+            .is_some_and(|l| l.contains(&format!("zeb_session={session_tok}")));
+        if head.starts_with("POST /api/login ") {
+            let len = head.lines()
+                .find(|l| l.to_ascii_lowercase().starts_with("content-length:"))
+                .and_then(|l| l.split(':').nth(1)?.trim().parse::<usize>().ok())
+                .unwrap_or(0).min(1024);
+            let mut body_bytes = head.split_once("\r\n\r\n").map(|(_, b)| b.as_bytes().to_vec()).unwrap_or_default();
+            if body_bytes.len() < len {
+                let mut rest = vec![0u8; len - body_bytes.len()];
+                if c.read_exact(&mut rest).is_ok() { body_bytes.extend_from_slice(&rest); }
+            }
+            let body = String::from_utf8_lossy(&body_bytes);
+            let u = body.split("\"user\":\"").nth(1).and_then(|s| s.split('"').next()).unwrap_or("");
+            let p = body.split("\"pass\":\"").nth(1).and_then(|s| s.split('"').next()).unwrap_or("");
+            let ok = u == admin_user && p == admin_pass;
+            if ok {
+                let hdr = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nSet-Cookie: zeb_session={session_tok}; Path=/; HttpOnly; SameSite=Lax\r\nContent-Length: 11\r\nConnection: close\r\n\r\n{{\"ok\":true}}"
+                );
+                let _ = c.write_all(hdr.as_bytes());
+            } else {
+                respond(&mut c, "401 Unauthorized", "application/json", "{\"ok\":false,\"error\":\"Invalid username or password\"}");
+            }
+        } else if head.starts_with("POST /api/logout ") {
+            let hdr = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nSet-Cookie: zeb_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax\r\nContent-Length: 11\r\nConnection: close\r\n\r\n{\"ok\":true}";
+            let _ = c.write_all(hdr.as_bytes());
+        } else if head.starts_with("GET /api/status ") {
+            if !authed {
+                respond(&mut c, "401 Unauthorized", "application/json", "{\"error\":\"Unauthorized\"}");
+                continue;
+            }
             let g = s3.lock().unwrap();
             let body = format!("{{\"now\":{},\"history\":[{}]}}", g.status, g.history.iter().cloned().collect::<Vec<_>>().join(","));
             drop(g);
